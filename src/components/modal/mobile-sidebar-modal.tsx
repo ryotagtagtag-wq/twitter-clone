@@ -20,8 +20,23 @@ export type MobileNavLink = Omit<NavLink, 'canBeHidden'>;
 const topNavLinks: Readonly<MobileNavLink[]> = [
   {
     href: '/trends',
-    linkName: 'Topics',
+    linkName: 'Trends',
     iconName: 'ChatBubbleBottomCenterTextIcon'
+  },
+  {
+    href: '/search',
+    linkName: 'Search',
+    iconName: 'HashtagIcon'
+  },
+  {
+    href: '/notifications',
+    linkName: 'Notifications',
+    iconName: 'BellIcon'
+  },
+  {
+    href: '/messages',
+    linkName: 'Messages',
+    iconName: 'EnvelopeIcon'
   },
   {
     href: '/bookmarks',

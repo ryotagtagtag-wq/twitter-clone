@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { motion } from 'framer-motion';
+import { useLang } from '@lib/context/lang-context';
 import { Button } from '@components/ui/button';
 import { HeroIcon } from '@components/ui/hero-icon';
 import { ToolTip } from '@components/ui/tooltip';
@@ -70,6 +71,7 @@ export function InputOptions({
   handleImageUpload
 }: InputOptionsProps): JSX.Element {
   const inputFileRef = useRef<HTMLInputElement>(null);
+  const { lang } = useLang();
 
   const onClick = (): void => inputFileRef.current?.click();
 
@@ -141,7 +143,7 @@ export function InputOptions({
                      enabled:active:bg-main-accent/75'
           disabled={!isValidTweet}
         >
-          {reply ? 'Reply' : 'Tweet'}
+          {reply ? (lang === 'ja' ? '返信' : 'Reply') : lang === 'ja' ? 'ツイート' : 'Tweet'}
         </Button>
       </div>
     </motion.div>

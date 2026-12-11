@@ -15,6 +15,7 @@ import { TweetActions } from './tweet-actions';
 import { TweetStatus } from './tweet-status';
 import { TweetStats } from './tweet-stats';
 import { TweetDate } from './tweet-date';
+import { TextWithLinks } from './text-with-links';
 import type { Variants } from 'framer-motion';
 import type { Tweet } from '@lib/types/tweet';
 import type { User } from '@lib/types/user';
@@ -174,7 +175,7 @@ export function Tweet(tweet: TweetProps): JSX.Element {
                 </p>
               )}
               {text && (
-                <p className='whitespace-pre-line break-words'>{text}</p>
+                <TextWithLinks className='whitespace-pre-line break-words' text={text} />
               )}
               <div className='mt-1 flex flex-col gap-2'>
                 {images && (

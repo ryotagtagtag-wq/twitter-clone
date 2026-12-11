@@ -1,5 +1,6 @@
 import { useAuth } from '@lib/context/auth-context';
 import { useModal } from '@lib/hooks/useModal';
+import { useLang } from '@lib/context/lang-context';
 import { manageFollow } from '@lib/firebase/utils';
 import { preventBubbling } from '@lib/utils';
 import { Modal } from '@components/modal/modal';
@@ -17,6 +18,7 @@ export function FollowButton({
 }: FollowButtonProps): JSX.Element | null {
   const { user } = useAuth();
   const { open, openModal, closeModal } = useModal();
+  const { lang } = useLang();
 
   if (user?.id === userTargetId) return null;
 
@@ -54,7 +56,7 @@ export function FollowButton({
                      hover:before:content-["Unfollow"] inner:hover:hidden dark:border-light-secondary'
           onClick={preventBubbling(openModal)}
         >
-          <span>Following</span>
+          <span>{lang === 'ja' ? 'フォロー中' : 'Following'}</span>
         </Button>
       ) : (
         <Button
@@ -64,7 +66,7 @@ export function FollowButton({
                      dark:active:bg-light-border/75'
           onClick={preventBubbling(handleFollow)}
         >
-          Follow
+          {lang === 'ja' ? 'フォロー' : 'Follow'}
         </Button>
       )}
     </>
