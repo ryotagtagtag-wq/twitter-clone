@@ -77,7 +77,7 @@ export default function MessageThread(): JSX.Element {
 
   useEffect(() => {
     if (conversationId && currentUserId) {
-      void markMessagesAsRead(conversationId, currentUserId);
+      void markMessagesAsRead(conversationId);
     }
   }, [conversationId, currentUserId, messagesData]);
 
@@ -89,7 +89,6 @@ export default function MessageThread(): JSX.Element {
     try {
       await sendMessage({
         conversationId,
-        senderId: currentUserId,
         text: inputValue.trim()
       });
       setInputValue('');

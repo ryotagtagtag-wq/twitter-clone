@@ -3,9 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "emulators": "firebase emulators:start --only firestore,auth,storage,functions",
     "dev": "next dev -p 80",
-    "dev:emulators": "concurrently npm:dev npm:emulators",
     "build": "next build",
     "start": "next start",
     "format": "prettier --check .",
@@ -19,6 +17,7 @@
     "@heroicons/react": "^2.0.11",
     "clsx": "^1.2.1",
     "firebase": "^9.9.4",
+    "firebase-admin": "^14.6.0",
     "framer-motion": "^7.2.1",
     "next": "^12.3.0",
     "react": "18.2.0",

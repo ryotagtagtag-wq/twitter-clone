@@ -3,13 +3,9 @@ import { useState, useEffect, useRef, useId } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import cn from 'clsx';
 import { toast } from 'react-hot-toast';
-import { addDoc, getDoc, serverTimestamp } from 'firebase/firestore';
-import { tweetsCollection } from '@lib/firebase/collections';
+import { auth } from '@lib/firebase/app';
 import {
-  manageReply,
-  uploadImages,
-  manageTotalTweets,
-  manageTotalPhotos,
+  compressImages,
   extractHashtags
 } from '@lib/firebase/utils';
 import { useAuth } from '@lib/context/auth-context';
@@ -20,11 +16,9 @@ import { InputForm, fromTop } from './input-form';
 import { ImagePreview } from './image-preview';
 import { InputOptions } from './input-options';
 import type { ReactNode, FormEvent, ChangeEvent, ClipboardEvent } from 'react';
-import type { WithFieldValue } from 'firebase/firestore';
 import type { Variants } from 'framer-motion';
 import type { User } from '@lib/types/user';
-import type { Tweet } from '@lib/types/tweet';
-import type { FilesWithId, ImagesPreview, ImageData } from '@lib/types/file';
+import type { FilesWithId, ImagesPreview } from '@lib/types/file';
 
 type InputProps = {
   modal?: boolean;
@@ -80,31 +74,32 @@ export function Input({
 
     const isReplying = reply ?? replyModal;
 
-    const userId = user?.id as string;
-
-    const tweetData: WithFieldValue<Omit<Tweet, 'id'>> = {
+    const tweetData = {
       text: inputValue.trim() || null,
       parent: isReplying && parent ? parent : null,
-      images: await uploadImages(userId, selectedImages),
-      hashtags: extractHashtags(inputValue),
-      userLikes: [],
-      createdBy: userId,
-      createdAt: serverTimestamp(),
-      updatedAt: null,
-      userReplies: 0,
-      userRetweets: []
+      images: await compressImages(selectedImages),
+      hashtags: extractHashtags(inputValue)
     };
 
     await sleep(500);
 
-    const [tweetRef] = await Promise.all([
-      addDoc(tweetsCollection, tweetData),
-      manageTotalTweets('increment', userId),
-      tweetData.images && manageTotalPhotos('increment', userId),
-      isReplying && manageReply('increment', parent?.id as string)
-    ]);
+    const res = await fetch('/api/tweets', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${await auth.currentUser?.getIdToken() ?? ''}`
+      },
+      body: JSON.stringify(tweetData)
+    });
 
-    const { id: tweetId } = await getDoc(tweetRef);
+    if (!res.ok) {
+      setLoading(false);
+      toast.error('Failed to send Tweet');
+      return;
+    }
+
+    const data = (await res.json()) as { tweetId: string };
+    const { tweetId } = data;
 
     if (!modal && !replyModal) {
       discardTweet();
@@ -159,17 +154,9 @@ export function Input({
   const removeImage = (targetId: string) => (): void => {
     setSelectedImages(selectedImages.filter(({ id }) => id !== targetId));
     setImagesPreview(imagesPreview.filter(({ id }) => id !== targetId));
-
-    const { src } = imagesPreview.find(
-      ({ id }) => id === targetId
-    ) as ImageData;
-
-    URL.revokeObjectURL(src);
   };
 
   const cleanImage = (): void => {
-    imagesPreview.forEach(({ src }) => URL.revokeObjectURL(src));
-
     setSelectedImages([]);
     setImagesPreview([]);
   };

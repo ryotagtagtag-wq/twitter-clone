@@ -9,73 +9,53 @@ service cloud.firestore {
       return request.auth != null && (userId == request.auth.uid || isAdmin());
     }
 
-    function isValidText(text) {
-      return text is string || text == null;
-    }
-
-    function isValidImages(images) {
-      return (images is list && images.size() <= 4) || images == null;
-    }
-
-    function isConversationParticipant(conversation) {
-      return request.auth != null && conversation.participantIds
-        .filter(id, id == request.auth.uid)
-        .size() > 0;
-    }
-
     match /tweets/{tweetId} {
-      allow read, update: if request.auth != null;
-      allow create: if isAuthorized(request.resource.data.createdBy)
-                   && isValidText(request.resource.data.text)
-                   && isValidImages(request.resource.data.images);
-      allow delete: if isAuthorized(resource.data.createdBy);
+      allow read: if request.auth != null;
+      allow create, update, delete: if false;
     }
 
     match /users/{document=**} {
-      allow read, write: if request.auth != null;
+      allow read: if request.auth != null;
+      allow create, update, delete: if false;
     }
 
     match /notifications/{notificationId} {
-      allow read, write: if request.auth != null
+      allow read: if request.auth != null
         && request.auth.uid == resource.data.toUserId;
+      allow create, update, delete: if false;
     }
 
     match /users/{userId}/notifications/{notificationId} {
-      allow read, write: if request.auth != null
+      allow read: if request.auth != null
         && request.auth.uid == userId;
+      allow create, update, delete: if false;
     }
 
     match /conversations/{conversationId} {
-      allow read: if request.auth != null
-        && isConversationParticipant(resource.data);
-      allow create: if request.auth != null
-        && request.resource.data.participantIds
-          .filter(id, id == request.auth.uid)
-          .size() > 0;
-      allow update: if request.auth != null
-        && isConversationParticipant(resource.data);
+      allow read: if request.auth != null;
+      allow create, update, delete: if false;
     }
 
     match /conversations/{conversationId}/messages/{messageId} {
-      allow read: if request.auth != null
-        && isConversationParticipant(get(/databases/$(database)/documents/conversations/$(conversationId)).data);
-      allow create: if request.auth != null
-        && request.auth.uid == request.resource.data.senderId;
+      allow read: if request.auth != null;
+      allow create, update, delete: if false;
     }
 
     match /hashtags/{hashtagId} {
       allow read: if request.auth != null;
-      allow write: if request.auth != null;
+      allow create, update, delete: if false;
     }
 
     match /blocked-users/{userId} {
-      allow read, write: if request.auth != null
+      allow read: if request.auth != null
         && request.auth.uid == userId;
+      allow create, update, delete: if false;
     }
 
     match /muted-users/{userId} {
-      allow read, write: if request.auth != null
+      allow read: if request.auth != null
         && request.auth.uid == userId;
+      allow create, update, delete: if false;
     }
   }
 }

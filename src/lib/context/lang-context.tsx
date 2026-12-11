@@ -284,7 +284,7 @@ export function LangContextProvider({ children }: LangContextProviderProps): JSX
     root.lang = lang;
     localStorage.setItem('lang', lang);
     if (user) {
-      void updateUserData(user.id, { lang } as never);
+      void updateUserData({ lang } as never);
     }
   }, [user, lang]);
 

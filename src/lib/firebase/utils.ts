@@ -1,53 +1,16 @@
 import {
-  doc,
   query,
   where,
   limit,
-  setDoc,
   getDocs,
-  updateDoc,
-  deleteDoc,
-  increment,
-  writeBatch,
-  arrayUnion,
-  arrayRemove,
-  serverTimestamp,
-  getCountFromServer,
-  getDoc
+  getCountFromServer
 } from 'firebase/firestore';
-import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
-import { db, storage } from './app';
-import {
-  usersCollection,
-  tweetsCollection,
-  userStatsCollection,
-  userBookmarksCollection,
-  notificationsCollection,
-  conversationsCollection,
-  hashtagsCollection,
-  userNotificationsCollection,
-  userConversationCollection,
-  conversationMessagesCollection,
-  userBlockedCollection,
-  userMutedCollection
-} from './collections';
-import type {
-  WithFieldValue,
-  Query,
-  DocumentReference
-} from 'firebase/firestore';
+import { usersCollection } from './collections';
+import type { Query } from 'firebase/firestore';
 import type { EditableUserData } from '@lib/types/user';
-import type { FilesWithId, ImagesPreview } from '@lib/types/file';
-import type { Bookmark } from '@lib/types/bookmark';
-import type { Stats } from '@lib/types/stats';
 import type { Theme, Accent } from '@lib/types/theme';
-import type { Notification, NotificationType } from '@lib/types/notification';
-import type { Conversation } from '@lib/types/conversation';
-import type { Message } from '@lib/types/conversation';
-import type { Hashtag } from '@lib/types/hashtag';
-import type { BlockedUser } from '@lib/types/blocked-muted';
-import type { MutedUser } from '@lib/types/blocked-muted';
-import type { Tweet } from '@lib/types/tweet';
+import type { NotificationType } from '@lib/types/notification';
+import type { FilesWithId, ImagesPreview } from '@lib/types/file';
 
 export async function checkUsernameAvailability(
   username: string
@@ -66,33 +29,40 @@ export async function getCollectionCount<T>(
 }
 
 export async function updateUserData(
-  userId: string,
   userData: EditableUserData
 ): Promise<void> {
-  const userRef = doc(usersCollection, userId);
-  await updateDoc(userRef, {
-    ...userData,
-    updatedAt: serverTimestamp()
+  const res = await fetch('/api/users/profile', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await getIdToken()}`
+    },
+    body: JSON.stringify(userData)
   });
+
+  if (!res.ok) throw new Error('Failed to update user data');
 }
 
 export async function updateUserTheme(
   userId: string,
   themeData: { theme?: Theme; accent?: Accent }
 ): Promise<void> {
-  const userRef = doc(usersCollection, userId);
-  await updateDoc(userRef, { ...themeData });
+  await updateUserData(themeData as EditableUserData);
 }
 
 export async function updateUsername(
-  userId: string,
   username?: string
 ): Promise<void> {
-  const userRef = doc(usersCollection, userId);
-  await updateDoc(userRef, {
-    ...(username && { username }),
-    updatedAt: serverTimestamp()
+  const res = await fetch('/api/users/username', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await getIdToken()}`
+    },
+    body: JSON.stringify({ username })
   });
+
+  if (!res.ok) throw new Error('Failed to update username');
 }
 
 export async function managePinnedTweet(
@@ -100,11 +70,16 @@ export async function managePinnedTweet(
   userId: string,
   tweetId: string
 ): Promise<void> {
-  const userRef = doc(usersCollection, userId);
-  await updateDoc(userRef, {
-    updatedAt: serverTimestamp(),
-    pinnedTweet: type === 'pin' ? tweetId : null
+  const res = await fetch('/api/users/pin', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await getIdToken()}`
+    },
+    body: JSON.stringify({ tweetId, type })
   });
+
+  if (!res.ok) throw new Error('Failed to manage pinned tweet');
 }
 
 export async function manageFollow(
@@ -112,53 +87,30 @@ export async function manageFollow(
   userId: string,
   targetUserId: string
 ): Promise<void> {
-  const batch = writeBatch(db);
+  const res = await fetch('/api/users/follow', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await getIdToken()}`
+    },
+    body: JSON.stringify({ targetUserId, type })
+  });
 
-  const userDocRef = doc(usersCollection, userId);
-  const targetUserDocRef = doc(usersCollection, targetUserId);
-
-  if (type === 'follow') {
-    batch.update(userDocRef, {
-      following: arrayUnion(targetUserId),
-      updatedAt: serverTimestamp()
-    });
-    batch.update(targetUserDocRef, {
-      followers: arrayUnion(userId),
-      updatedAt: serverTimestamp()
-    });
-  } else {
-    batch.update(userDocRef, {
-      following: arrayRemove(targetUserId),
-      updatedAt: serverTimestamp()
-    });
-    batch.update(targetUserDocRef, {
-      followers: arrayRemove(userId),
-      updatedAt: serverTimestamp()
-    });
-  }
-
-  await batch.commit();
+  if (!res.ok) throw new Error('Failed to manage follow');
 }
 
 export async function removeTweet(tweetId: string): Promise<void> {
-  const tweetRef = doc(tweetsCollection, tweetId);
-  const tweetSnap = await getDoc(tweetRef);
-
-  if (tweetSnap.exists()) {
-    const tweetData = tweetSnap.data();
-    const hashtags = tweetData.hashtags;
-    if (hashtags && hashtags.length) {
-      for (const tag of hashtags) {
-        await updateHashtagCounts(tweetId, `#${tag}`, false);
-      }
+  const res = await fetch(`/api/tweets/${tweetId}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${await getIdToken()}`
     }
-  }
+  });
 
-  await deleteDoc(tweetRef);
+  if (!res.ok) throw new Error('Failed to remove tweet');
 }
 
-export async function uploadImages(
-  userId: string,
+export async function compressImages(
   files: FilesWithId
 ): Promise<ImagesPreview | null> {
   if (!files.length) return null;
@@ -166,12 +118,7 @@ export async function uploadImages(
   const imagesPreview = await Promise.all(
     files.map(async (file) => {
       const { id, name: alt, type } = file;
-
-      const storageRef = ref(storage, `images/${userId}/${id}`);
-
-      await uploadBytesResumable(storageRef, file);
-
-      const src = await getDownloadURL(storageRef);
+      const src = await compressImageToBase64(file);
 
       return { id, src, alt, type };
     })
@@ -184,38 +131,46 @@ export async function manageReply(
   type: 'increment' | 'decrement',
   tweetId: string
 ): Promise<void> {
-  const tweetRef = doc(tweetsCollection, tweetId);
+  const res = await fetch('/api/tweets/reply', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await getIdToken()}`
+    },
+    body: JSON.stringify({ tweetId, type })
+  });
 
-  try {
-    await updateDoc(tweetRef, {
-      userReplies: increment(type === 'increment' ? 1 : -1),
-      updatedAt: serverTimestamp()
-    });
-  } catch {
-    // do nothing, because parent tweet was already deleted
-  }
+  if (!res.ok) throw new Error('Failed to manage reply');
 }
 
 export async function manageTotalTweets(
-  type: 'increment' | 'decrement',
-  userId: string
+  type: 'increment' | 'decrement'
 ): Promise<void> {
-  const userRef = doc(usersCollection, userId);
-  await updateDoc(userRef, {
-    totalTweets: increment(type === 'increment' ? 1 : -1),
-    updatedAt: serverTimestamp()
+  const res = await fetch('/api/users/stats', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await getIdToken()}`
+    },
+    body: JSON.stringify({ type: 'tweets', delta: type === 'increment' ? 1 : -1 })
   });
+
+  if (!res.ok) throw new Error('Failed to manage total tweets');
 }
 
 export async function manageTotalPhotos(
-  type: 'increment' | 'decrement',
-  userId: string
+  type: 'increment' | 'decrement'
 ): Promise<void> {
-  const userRef = doc(usersCollection, userId);
-  await updateDoc(userRef, {
-    totalPhotos: increment(type === 'increment' ? 1 : -1),
-    updatedAt: serverTimestamp()
+  const res = await fetch('/api/users/stats', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await getIdToken()}`
+    },
+    body: JSON.stringify({ type: 'photos', delta: type === 'increment' ? 1 : -1 })
   });
+
+  if (!res.ok) throw new Error('Failed to manage total photos');
 }
 
 export function manageRetweet(
@@ -224,32 +179,16 @@ export function manageRetweet(
   tweetId: string
 ) {
   return async (): Promise<void> => {
-    const batch = writeBatch(db);
+    const res = await fetch(`/api/tweets/${tweetId}/retweet`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${await getIdToken()}`
+      },
+      body: JSON.stringify({ type })
+    });
 
-    const tweetRef = doc(tweetsCollection, tweetId);
-    const userStatsRef = doc(userStatsCollection(userId), 'stats');
-
-    if (type === 'retweet') {
-      batch.update(tweetRef, {
-        userRetweets: arrayUnion(userId),
-        updatedAt: serverTimestamp()
-      });
-      batch.update(userStatsRef, {
-        tweets: arrayUnion(tweetId),
-        updatedAt: serverTimestamp()
-      });
-    } else {
-      batch.update(tweetRef, {
-        userRetweets: arrayRemove(userId),
-        updatedAt: serverTimestamp()
-      });
-      batch.update(userStatsRef, {
-        tweets: arrayRemove(tweetId),
-        updatedAt: serverTimestamp()
-      });
-    }
-
-    await batch.commit();
+    if (!res.ok) throw new Error('Failed to manage retweet');
   };
 }
 
@@ -259,32 +198,16 @@ export function manageLike(
   tweetId: string
 ) {
   return async (): Promise<void> => {
-    const batch = writeBatch(db);
+    const res = await fetch(`/api/tweets/${tweetId}/like`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${await getIdToken()}`
+      },
+      body: JSON.stringify({ type })
+    });
 
-    const userStatsRef = doc(userStatsCollection(userId), 'stats');
-    const tweetRef = doc(tweetsCollection, tweetId);
-
-    if (type === 'like') {
-      batch.update(tweetRef, {
-        userLikes: arrayUnion(userId),
-        updatedAt: serverTimestamp()
-      });
-      batch.update(userStatsRef, {
-        likes: arrayUnion(tweetId),
-        updatedAt: serverTimestamp()
-      });
-    } else {
-      batch.update(tweetRef, {
-        userLikes: arrayRemove(userId),
-        updatedAt: serverTimestamp()
-      });
-      batch.update(userStatsRef, {
-        likes: arrayRemove(tweetId),
-        updatedAt: serverTimestamp()
-      });
-    }
-
-    await batch.commit();
+    if (!res.ok) throw new Error('Failed to manage like');
   };
 }
 
@@ -293,26 +216,27 @@ export async function manageBookmark(
   userId: string,
   tweetId: string
 ): Promise<void> {
-  const bookmarkRef = doc(userBookmarksCollection(userId), tweetId);
+  const res = await fetch('/api/bookmarks', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await getIdToken()}`
+    },
+    body: JSON.stringify({ type, tweetId })
+  });
 
-  if (type === 'bookmark') {
-    const bookmarkData: WithFieldValue<Bookmark> = {
-      id: tweetId,
-      createdAt: serverTimestamp()
-    };
-    await setDoc(bookmarkRef, bookmarkData);
-  } else await deleteDoc(bookmarkRef);
+  if (!res.ok) throw new Error('Failed to manage bookmark');
 }
 
-export async function clearAllBookmarks(userId: string): Promise<void> {
-  const bookmarksRef = userBookmarksCollection(userId);
-  const bookmarksSnapshot = await getDocs(bookmarksRef);
+export async function clearAllBookmarks(): Promise<void> {
+  const res = await fetch('/api/bookmarks/clear', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${await getIdToken()}`
+    }
+  });
 
-  const batch = writeBatch(db);
-
-  bookmarksSnapshot.forEach(({ ref }) => batch.delete(ref));
-
-  await batch.commit();
+  if (!res.ok) throw new Error('Failed to clear bookmarks');
 }
 
 export async function createNotification({
@@ -328,110 +252,87 @@ export async function createNotification({
 }): Promise<void> {
   if (fromUserId === toUserId) return;
 
-  const notificationRef = doc(userNotificationsCollection(toUserId));
-  const notificationData: WithFieldValue<Notification> = {
-    id: notificationRef.id,
-    type,
-    fromUserId,
-    toUserId,
-    tweetId,
-    read: false,
-    createdAt: serverTimestamp()
-  };
+  const res = await fetch('/api/notifications', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await getIdToken()}`
+    },
+    body: JSON.stringify({ type, fromUserId, toUserId, tweetId })
+  });
 
-  await setDoc(notificationRef, notificationData);
+  if (!res.ok) throw new Error('Failed to create notification');
 }
 
 export async function markNotificationAsRead(
   userId: string,
   notificationId: string
 ): Promise<void> {
-  const notificationRef = doc(userNotificationsCollection(userId), notificationId);
-  await updateDoc(notificationRef, { read: true });
+  const res = await fetch(
+    `/api/notifications/${notificationId}/read`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${await getIdToken()}`
+      }
+    }
+  );
+
+  if (!res.ok) throw new Error('Failed to mark notification as read');
 }
 
 export async function getOrCreateConversation(
   userId: string,
   targetUserId: string
 ): Promise<string> {
-  const conversationsSnapshot = await getDocs(
-    query(
-      conversationsCollection,
-      where('participantIds', 'array-contains', userId)
-    )
-  );
+  const res = await fetch('/api/conversations', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await getIdToken()}`
+    },
+    body: JSON.stringify({ targetUserId })
+  });
 
-  for (const docSnap of conversationsSnapshot.docs) {
-    const conversation = docSnap.data();
-    if (
-      conversation.participantIds.includes(targetUserId) &&
-      conversation.participantIds.length === 2
-    ) {
-      return conversation.id;
-    }
-  }
+  if (!res.ok) throw new Error('Failed to get or create conversation');
 
-  const conversationRef = doc(conversationsCollection);
-  const conversationData: WithFieldValue<Conversation> = {
-    id: conversationRef.id,
-    participantIds: [userId, targetUserId],
-    updatedAt: serverTimestamp(),
-    createdAt: serverTimestamp()
-  };
-
-  await setDoc(conversationRef, conversationData);
-
-  return conversationRef.id;
+  const data = (await res.json()) as { conversationId: string };
+  return data.conversationId;
 }
 
 export async function sendMessage({
   conversationId,
-  senderId,
   text
 }: {
   conversationId: string;
-  senderId: string;
   text: string;
 }): Promise<void> {
-  const messageRef = doc(conversationMessagesCollection(conversationId));
-  const messageData: WithFieldValue<Message> = {
-    id: messageRef.id,
-    conversationId,
-    senderId,
-    text,
-    read: false,
-    createdAt: serverTimestamp()
-  };
-
-  const batch = writeBatch(db);
-
-  batch.set(messageRef, messageData);
-  batch.update(doc(conversationsCollection, conversationId), {
-    updatedAt: serverTimestamp()
+  const res = await fetch(`/api/messages/${conversationId}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await getIdToken()}`
+    },
+    body: JSON.stringify({ text })
   });
 
-  await batch.commit();
+  if (!res.ok) throw new Error('Failed to send message');
 }
 
 export async function markMessagesAsRead(
-  conversationId: string,
-  currentUserId: string
+  conversationId: string
 ): Promise<void> {
-  const messagesSnapshot = await getDocs(
-    query(
-      conversationMessagesCollection(conversationId),
-      where('senderId', '!=', currentUserId),
-      where('read', '==', false)
-    )
+  const res = await fetch(
+    `/api/messages/${conversationId}/read`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${await getIdToken()}`
+      }
+    }
   );
 
-  const batch = writeBatch(db);
-
-  messagesSnapshot.forEach(({ ref }) => {
-    batch.update(ref, { read: true });
-  });
-
-  await batch.commit();
+  if (!res.ok) throw new Error('Failed to mark messages as read');
 }
 
 export async function manageBlock(
@@ -439,36 +340,16 @@ export async function manageBlock(
   userId: string,
   targetUserId: string
 ): Promise<void> {
-  const blockedRef = userBlockedCollection(userId);
-  const blockedSnap = await getDoc(blockedRef);
+  const res = await fetch('/api/users/block', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await getIdToken()}`
+    },
+    body: JSON.stringify({ targetUserId, type })
+  });
 
-  const batch = writeBatch(db);
-
-  if (type === 'block') {
-    if (!blockedSnap.exists()) {
-      const blockedData: WithFieldValue<BlockedUser> = {
-        id: userId,
-        blockerId: userId,
-        blockedIds: [targetUserId],
-        updatedAt: serverTimestamp()
-      };
-      batch.set(blockedRef, blockedData);
-    } else {
-      batch.update(blockedRef, {
-        blockedIds: arrayUnion(targetUserId),
-        updatedAt: serverTimestamp()
-      });
-    }
-  } else {
-    if (blockedSnap.exists()) {
-      batch.update(blockedRef, {
-        blockedIds: arrayRemove(targetUserId),
-        updatedAt: serverTimestamp()
-      });
-    }
-  }
-
-  await batch.commit();
+  if (!res.ok) throw new Error('Failed to manage block');
 }
 
 export async function manageMute(
@@ -476,36 +357,16 @@ export async function manageMute(
   userId: string,
   targetUserId: string
 ): Promise<void> {
-  const mutedRef = userMutedCollection(userId);
-  const mutedSnap = await getDoc(mutedRef);
+  const res = await fetch('/api/users/mute', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await getIdToken()}`
+    },
+    body: JSON.stringify({ targetUserId, type })
+  });
 
-  const batch = writeBatch(db);
-
-  if (type === 'mute') {
-    if (!mutedSnap.exists()) {
-      const mutedData: WithFieldValue<MutedUser> = {
-        id: userId,
-        muterId: userId,
-        mutedIds: [targetUserId],
-        updatedAt: serverTimestamp()
-      };
-      batch.set(mutedRef, mutedData);
-    } else {
-      batch.update(mutedRef, {
-        mutedIds: arrayUnion(targetUserId),
-        updatedAt: serverTimestamp()
-      });
-    }
-  } else {
-    if (mutedSnap.exists()) {
-      batch.update(mutedRef, {
-        mutedIds: arrayRemove(targetUserId),
-        updatedAt: serverTimestamp()
-      });
-    }
-  }
-
-  await batch.commit();
+  if (!res.ok) throw new Error('Failed to manage mute');
 }
 
 export function extractHashtags(text: string): string[] {
@@ -531,42 +392,63 @@ export async function updateHashtagCounts(
 ): Promise<void> {
   if (!text) return;
 
-  const hashtags = extractHashtags(text);
-  const batch = writeBatch(db);
+  const res = await fetch('/api/hashtags', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await getIdToken()}`
+    },
+    body: JSON.stringify({ tweetId, text, isIncrement })
+  });
 
-  for (const tag of hashtags) {
-    const hashtagRef = doc(hashtagsCollection, tag);
-    const hashtagSnap = await getDoc(hashtagRef);
+  if (!res.ok) throw new Error('Failed to update hashtag counts');
+}
 
-    if (isIncrement) {
-      if (!hashtagSnap.exists()) {
-        const hashtagData: WithFieldValue<Hashtag> = {
-          id: tag,
-          tag,
-          tweetCount: 1,
-          updatedAt: serverTimestamp()
-        };
-        batch.set(hashtagRef, hashtagData);
-      } else {
-        batch.update(hashtagRef, {
-          tweetCount: increment(1),
-          updatedAt: serverTimestamp()
-        });
+async function getIdToken(): Promise<string> {
+  const { auth } = await import('./app');
+  const user = auth.currentUser;
+
+  if (!user) throw new Error('No authenticated user');
+
+  return user.getIdToken();
+}
+
+async function compressImageToBase64(
+  file: File
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const canvas = document.createElement('canvas');
+    const img = new Image();
+
+    img.onload = (): void => {
+      const maxWidth = 1000;
+      const scale = Math.min(1, maxWidth / img.width);
+      const width = img.width * scale;
+      const height = img.height * scale;
+
+      canvas.width = width;
+      canvas.height = height;
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('Failed to get canvas context'));
+        return;
       }
-    } else {
-      if (hashtagSnap.exists()) {
-        const currentCount = hashtagSnap.data().tweetCount;
-        if (currentCount <= 1) {
-          batch.delete(hashtagRef);
-        } else {
-          batch.update(hashtagRef, {
-            tweetCount: increment(-1),
-            updatedAt: serverTimestamp()
-          });
-        }
-      }
-    }
-  }
 
-  await batch.commit();
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const isJpeg = file.type === 'image/jpeg' || file.type === 'image/jpg';
+      const mimeType = isJpeg ? 'image/jpeg' : 'image/webp';
+      const quality = isJpeg ? 0.85 : 0.8;
+
+      const dataUrl = canvas.toDataURL(mimeType, quality);
+      resolve(dataUrl);
+    };
+
+    img.onerror = (): void => {
+      reject(new Error('Failed to load image'));
+    };
+
+    img.src = URL.createObjectURL(file);
+  });
 }

@@ -74,7 +74,7 @@ export function UpdateUsername(): JSX.Element {
 
     await sleep(500);
 
-    await updateUsername(user?.id as string, inputValue);
+    await updateUsername(inputValue);
 
     closeModal();
 
@@ -90,7 +90,7 @@ export function UpdateUsername(): JSX.Element {
   const cancelUpdateUsername = (): void => {
     closeModal();
 
-    if (!alreadySet) void updateUsername(user?.id as string);
+    if (!alreadySet) void updateUsername();
   };
 
   const handleChange = ({

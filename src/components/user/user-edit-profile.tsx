@@ -3,7 +3,7 @@ import { toast } from 'react-hot-toast';
 import cn from 'clsx';
 import { useUser } from '@lib/context/user-context';
 import { useModal } from '@lib/hooks/useModal';
-import { updateUserData, uploadImages } from '@lib/firebase/utils';
+import { updateUserData, compressImages } from '@lib/firebase/utils';
 import { sleep } from '@lib/utils';
 import { getImagesData } from '@lib/validation';
 import { Modal } from '@components/modal/modal';
@@ -66,12 +66,10 @@ export function UserEditProfile({ hide }: UserEditProfileProps): JSX.Element {
   const updateData = async (): Promise<void> => {
     setLoading(true);
 
-    const userId = user?.id as string;
-
     const { photoURL, coverPhotoURL: coverURL } = userImages;
 
     const [newPhotoURL, newCoverPhotoURL] = await Promise.all(
-      [photoURL, coverURL].map((image) => uploadImages(userId, image))
+      [photoURL, coverURL].map((image) => compressImages(image))
     );
 
     const newImages: Partial<Pick<User, 'photoURL' | 'coverPhotoURL'>> = {
@@ -102,7 +100,7 @@ export function UserEditProfile({ hide }: UserEditProfileProps): JSX.Element {
 
     await sleep(500);
 
-    await updateUserData(userId, newUserData);
+    await updateUserData(newUserData);
 
     closeModal();
 
@@ -150,20 +148,9 @@ export function UserEditProfile({ hide }: UserEditProfileProps): JSX.Element {
       ...userImages,
       coverPhotoURL: []
     });
-
-    URL.revokeObjectURL(editUserData.coverPhotoURL ?? '');
   };
 
   const cleanImage = (): void => {
-    const imagesKey: Readonly<Partial<EditableData>[]> = [
-      'photoURL',
-      'coverPhotoURL'
-    ];
-
-    imagesKey.forEach((image) =>
-      URL.revokeObjectURL(editUserData[image] ?? '')
-    );
-
     setUserImages({
       photoURL: [],
       coverPhotoURL: []

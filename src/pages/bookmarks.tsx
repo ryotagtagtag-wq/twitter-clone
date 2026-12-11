@@ -50,7 +50,7 @@ export default function Bookmarks(): JSX.Element {
   );
 
   const handleClear = async (): Promise<void> => {
-    await clearAllBookmarks(userId);
+    await clearAllBookmarks();
     closeModal();
     toast.success('Successfully cleared all bookmarks');
   };

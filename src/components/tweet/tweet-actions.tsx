@@ -69,7 +69,6 @@ const pinModalData: Readonly<PinModalData[]> = [
 
 export function TweetActions({
   isOwner,
-  ownerId,
   tweetId,
   parentId,
   username,
@@ -111,8 +110,8 @@ export function TweetActions({
 
     await Promise.all([
       removeTweet(tweetId),
-      manageTotalTweets('decrement', ownerId),
-      hasImages && manageTotalPhotos('decrement', createdBy),
+      manageTotalTweets('decrement'),
+      hasImages && manageTotalPhotos('decrement'),
       parentId && manageReply('decrement', parentId)
     ]);
 
