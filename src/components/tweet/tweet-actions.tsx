@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import cn from 'clsx';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '@lib/context/auth-context';
+import { useLang } from '@lib/context/lang-context';
 import { useModal } from '@lib/hooks/useModal';
 import { tweetsCollection } from '@lib/firebase/collections';
 import {
@@ -14,15 +15,17 @@ import {
   manageFollow,
   managePinnedTweet,
   manageTotalTweets,
-  manageTotalPhotos
+  manageTotalPhotos,
+  manageBlock,
+  manageMute
 } from '@lib/firebase/utils';
 import { delayScroll, preventBubbling, sleep } from '@lib/utils';
 import { Modal } from '@components/modal/modal';
 import { ActionModal } from '@components/modal/action-modal';
+import { CustomIcon } from '@components/ui/custom-icon';
 import { Button } from '@components/ui/button';
 import { ToolTip } from '@components/ui/tooltip';
 import { HeroIcon } from '@components/ui/hero-icon';
-import { CustomIcon } from '@components/ui/custom-icon';
 import type { Variants } from 'framer-motion';
 import type { Tweet } from '@lib/types/tweet';
 import type { User } from '@lib/types/user';
@@ -75,6 +78,7 @@ export function TweetActions({
   createdBy
 }: TweetActionsProps): JSX.Element {
   const { user, isAdmin } = useAuth();
+  const { lang } = useLang();
   const { push } = useRouter();
 
   const {
@@ -89,7 +93,7 @@ export function TweetActions({
     closeModal: pinCloseModal
   } = useModal();
 
-  const { id: userId, following, pinnedTweet } = user as User;
+  const { id: userId, following, pinnedTweet, blockedIds = [], mutedIds = [] } = user as User;
 
   const isInAdminControl = isAdmin && !isOwner;
   const tweetIsPinned = pinnedTweet === tweetId;
@@ -113,7 +117,7 @@ export function TweetActions({
     ]);
 
     toast.success(
-      `${isInAdminControl ? `@${username}'s` : 'Your'} Tweet was deleted`
+      `${isInAdminControl ? `@${username}さんの` : 'あなたの'} ツイートを削除しました`
     );
 
     removeCloseModal();
@@ -122,7 +126,7 @@ export function TweetActions({
   const handlePin = async (): Promise<void> => {
     await managePinnedTweet(tweetIsPinned ? 'unpin' : 'pin', userId, tweetId);
     toast.success(
-      `Your tweet was ${tweetIsPinned ? 'unpinned' : 'pinned'} to your profile`
+      `あなたのツイートが${tweetIsPinned ? 'ピン留めを外され' : 'ピン留めされ'}ました`
     );
     pinCloseModal();
   };
@@ -136,11 +140,34 @@ export function TweetActions({
       await manageFollow(...args);
 
       toast.success(
-        `You ${type === 'follow' ? 'followed' : 'unfollowed'} @${username}`
+        `あなたは${type === 'follow' ? 'フォローしました' : 'フォローを解除しました'} @${username}`
       );
     };
 
   const userIsFollowed = following.includes(createdBy);
+
+  const userIsBlocked = blockedIds.includes(createdBy);
+  const userIsMuted = mutedIds.includes(createdBy);
+
+  const handleBlock = (closeMenu: () => void) => async (): Promise<void> => {
+    closeMenu();
+    await manageBlock(userIsBlocked ? 'unblock' : 'block', userId, createdBy);
+    toast.success(
+      userIsBlocked
+        ? `ブロックを解除しました @${username}`
+        : `ブロックしました @${username}`
+    );
+  };
+
+  const handleMute = (closeMenu: () => void) => async (): Promise<void> => {
+    closeMenu();
+    await manageMute(userIsMuted ? 'unmute' : 'mute', userId, createdBy);
+    toast.success(
+      userIsMuted
+        ? `ミュートを解除しました @${username}`
+        : `ミュートしました @${username}`
+    );
+  };
 
   const currentPinModalData = useMemo(
     () => pinModalData[+tweetIsPinned],
@@ -252,7 +279,7 @@ export function TweetActions({
                       )}
                     >
                       <HeroIcon iconName='UserMinusIcon' />
-                      Unfollow @{username}
+                      {userIsFollowed ? 'フォローを解除' : 'フォロー'} @{username}
                     </Popover.Button>
                   ) : (
                     <Popover.Button
@@ -263,9 +290,25 @@ export function TweetActions({
                       )}
                     >
                       <HeroIcon iconName='UserPlusIcon' />
-                      Follow @{username}
+                      {lang === 'ja' ? 'フォロー' : 'Follow'} @{username}
                     </Popover.Button>
                   )}
+                  <Popover.Button
+                    className='accent-tab flex w-full gap-3 rounded-md rounded-t-none p-4 hover:bg-main-sidebar-background'
+                    as={Button}
+                    onClick={preventBubbling(handleBlock(close))}
+                  >
+                    <HeroIcon iconName='UserMinusIcon' />
+                    {userIsBlocked ? 'ブロックを解除' : 'ブロック'} @{username}
+                  </Popover.Button>
+                  <Popover.Button
+                    className='accent-tab flex w-full gap-3 rounded-md rounded-t-none p-4 hover:bg-main-sidebar-background'
+                    as={Button}
+                    onClick={preventBubbling(handleMute(close))}
+                  >
+                    <CustomIcon iconName='BellOffIcon' />
+                    {userIsMuted ? 'ミュートを解除' : 'ミュート'} @{username}
+                  </Popover.Button>
                 </Popover.Panel>
               )}
             </AnimatePresence>

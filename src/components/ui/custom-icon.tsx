@@ -18,7 +18,8 @@ const Icons = {
   TwitterIcon,
   FeatherIcon,
   SpinnerIcon,
-  TriangleIcon
+  TriangleIcon,
+  BellOffIcon
 };
 
 export function CustomIcon({
@@ -171,6 +172,28 @@ function PinOffIcon({ className }: IconProps): JSX.Element {
       <path d='M15 4.5l-3.249 3.249m-2.57 1.433l-2.181 .818l-1.5 1.5l7 7l1.5 -1.5l.82 -2.186m1.43 -2.563l3.25 -3.251' />
       <line x1='9' y1='15' x2='4.5' y2='19.5' />
       <line x1='14.5' y1='4' x2='20' y2='9.5' />
+    </svg>
+  );
+}
+
+function BellOffIcon({ className }: IconProps): JSX.Element {
+  return (
+    <svg
+      className={className}
+      xmlns='http://www.w3.org/2000/svg'
+      width='24'
+      height='24'
+      viewBox='0 0 24 24'
+      fill='none'
+      stroke='currentColor'
+      strokeWidth='2'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+    >
+      <path d='M13.73 21a2 2 0 0 1-3.46 0' />
+      <path d='M18.63 13A17.89 17.89 0 0 1 16 8c0-2 1-4 3-4 1.36 0 2.44.2 3.43.66M1.26 6.74A16.16 16.16 0 0 1 3 4c0-2 1-4 3-4 1.36 0 2.44.2 3.43.66' />
+      <path d='M11 2H3c0 2.5 0 4 1 5 1 1 2 2 4 2 2 0 4-1 4-2 0-1-1-2-3-2' />
+      <path d='M18.63 13A17.89 17.89 0 0 1 16 8c0-2 1-4 3-4 1.36 0 2.44.2 3.43.66' />
     </svg>
   );
 }

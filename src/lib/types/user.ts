@@ -7,6 +7,7 @@ export type User = {
   name: string;
   theme: Theme | null;
   accent: Accent | null;
+  lang: 'ja' | 'en' | null;
   website: string | null;
   location: string | null;
   username: string;
@@ -14,6 +15,8 @@ export type User = {
   verified: boolean;
   following: string[];
   followers: string[];
+  blockedIds: string[];
+  mutedIds: string[];
   createdAt: Timestamp;
   updatedAt: Timestamp | null;
   totalTweets: number;

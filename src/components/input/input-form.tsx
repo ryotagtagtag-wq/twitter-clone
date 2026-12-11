@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import TextArea from 'react-textarea-autosize';
 import { motion } from 'framer-motion';
 import { useModal } from '@lib/hooks/useModal';
+import { useLang } from '@lib/context/lang-context';
 import { Modal } from '@components/modal/modal';
 import { ActionModal } from '@components/modal/action-modal';
 import { HeroIcon } from '@components/ui/hero-icon';
@@ -70,6 +71,7 @@ export function InputForm({
   handleImageUpload
 }: InputFormProps): JSX.Element {
   const { open, openModal, closeModal } = useModal();
+  const { lang } = useLang();
 
   useEffect(() => handleShowHideNav(true), []);
 
@@ -146,7 +148,13 @@ export function InputForm({
                        placeholder:text-light-secondary dark:placeholder:text-dark-secondary'
             value={inputValue}
             placeholder={
-              reply || replyModal ? 'Tweet your reply' : "What's happening?"
+              reply || replyModal
+                ? lang === 'ja'
+                  ? '返信をツイート'
+                  : 'Tweet your reply'
+                : lang === 'ja'
+                ? '今起きていること'
+                : "What's happening?"
             }
             onBlur={handleShowHideNav(true)}
             minRows={loading ? 1 : modal && !isUploadingImages ? 3 : 1}
@@ -162,7 +170,7 @@ export function InputForm({
               className='cursor-pointer bg-main-accent px-4 py-1.5 font-bold text-white opacity-50'
               onClick={handleFocus}
             >
-              Reply
+              {lang === 'ja' ? '返信' : 'Reply'}
             </Button>
           )}
         </div>

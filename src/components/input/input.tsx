@@ -9,7 +9,8 @@ import {
   manageReply,
   uploadImages,
   manageTotalTweets,
-  manageTotalPhotos
+  manageTotalPhotos,
+  extractHashtags
 } from '@lib/firebase/utils';
 import { useAuth } from '@lib/context/auth-context';
 import { sleep } from '@lib/utils';
@@ -85,6 +86,7 @@ export function Input({
       text: inputValue.trim() || null,
       parent: isReplying && parent ? parent : null,
       images: await uploadImages(userId, selectedImages),
+      hashtags: extractHashtags(inputValue),
       userLikes: [],
       createdBy: userId,
       createdAt: serverTimestamp(),

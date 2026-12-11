@@ -37,11 +37,11 @@ export function useTrends(
   config?: SWRConfiguration
 ): UseTrendsReturn | FilteredUseTrendsReturn {
   const { data, error } = useSWR<SuccessResponse, Error>(
-    `/api/trends/place/${id}${limit ? `?limit=${limit}` : ''}`,
+    `/api/trends${limit ? `?limit=${limit}` : ''}`,
     config
   );
 
-  if (data && 'errors' in data)
+  if (data && 'error' in data)
     return {
       data: undefined,
       loading: false,

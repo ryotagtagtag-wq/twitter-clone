@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import cn from 'clsx';
+import { useLang } from '@lib/context/lang-context';
 import { manageRetweet, manageLike } from '@lib/firebase/utils';
 import { ViewTweetStats } from '@components/view/view-tweet-stats';
 import { TweetOption } from './tweet-option';
@@ -31,6 +32,7 @@ export function TweetStats({
   userReplies: totalReplies,
   openModal
 }: TweetStatsProps): JSX.Element {
+  const { lang } = useLang();
   const totalLikes = userLikes.length;
   const totalTweets = userRetweets.length;
 
@@ -94,7 +96,7 @@ export function TweetStats({
           className='hover:text-accent-blue focus-visible:text-accent-blue'
           iconClassName='group-hover:bg-accent-blue/10 group-active:bg-accent-blue/20 
                          group-focus-visible:bg-accent-blue/10 group-focus-visible:ring-accent-blue/80'
-          tip='Reply'
+          tip={lang === 'ja' ? '返信' : 'Reply'}
           move={replyMove}
           stats={currentReplies}
           iconName='ChatBubbleOvalLeftIcon'
@@ -109,7 +111,7 @@ export function TweetStats({
           )}
           iconClassName='group-hover:bg-accent-green/10 group-active:bg-accent-green/20
                          group-focus-visible:bg-accent-green/10 group-focus-visible:ring-accent-green/80'
-          tip={tweetIsRetweeted ? 'Undo Retweet' : 'Retweet'}
+          tip={tweetIsRetweeted ? (lang === 'ja' ? 'リツイートを元に戻す' : 'Undo Retweet') : lang === 'ja' ? 'リツイート' : 'Retweet'}
           move={tweetMove}
           stats={currentTweets}
           iconName='ArrowPathRoundedSquareIcon'
@@ -127,7 +129,7 @@ export function TweetStats({
           )}
           iconClassName='group-hover:bg-accent-pink/10 group-active:bg-accent-pink/20
                          group-focus-visible:bg-accent-pink/10 group-focus-visible:ring-accent-pink/80'
-          tip={tweetIsLiked ? 'Unlike' : 'Like'}
+          tip={tweetIsLiked ? (lang === 'ja' ? 'いいねを解除' : 'Unlike') : lang === 'ja' ? 'いいね' : 'Like'}
           move={likeMove}
           stats={currentLikes}
           iconName='HeartIcon'
@@ -144,7 +146,7 @@ export function TweetStats({
             className='hover:text-accent-blue focus-visible:text-accent-blue'
             iconClassName='group-hover:bg-accent-blue/10 group-active:bg-accent-blue/20 
                            group-focus-visible:bg-accent-blue/10 group-focus-visible:ring-accent-blue/80'
-            tip='Analytics'
+            tip={lang === 'ja' ? 'アナリティクス' : 'Analytics'}
             iconName='ChartPieIcon'
             disabled
           />
